@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attend Track</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a73e8">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+    <div id="app">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="header-content">
+                <h1>📋 Attend Track</h1>
+                <div class="clock" id="liveClock"></div>
+            </div>
+        </header>
+
+        <!-- MAIN TABS -->
+        <nav class="main-tabs">
+            <button class="tab-btn active" data-tab="clockTab" onclick="switchTab('clockTab')">
+                ⏰ Clock In/Out
+            </button>
+            <button class="tab-btn" data-tab="shiftTab" onclick="switchTab('shiftTab')">
+                📅 Shift Viewer
+            </button>
+            <button class="tab-btn" data-tab="adminTab" onclick="switchTab('adminTab')">
+                🔒 Admin
+            </button>
+        </nav>
+
+        <!-- ==================== -->
+        <!-- TAB 1: CLOCK IN/OUT -->
+        <!-- ==================== -->
+        <div id="clockTab" class="tab-content active">
+            <div class="card">
+                <h2>Employee Clock In/Out</h2>
+                <div class="form-group">
+                    <label>Employee ID</label>
+                    <input type="text" id="clockEmpId" placeholder="Enter 4-digit ID (e.g., 0001)" 
+                           maxlength="4" pattern="\d{4}">
+                    <button class="btn btn-secondary btn-sm" onclick="checkClockStatus()">Check Status</button>
+                </div>
+
+                <div id="clockStatusCard" class="status-card hidden">
+                    <div class="status-info">
+                        <div class="status-row">
+                            <span class="label">Employee:</span>
+                            <span id="clockEmpName" class="value">-</span>
+                        </div>
+                        <div class="status-row">
+                            <span class="label">Status:</span>
+                            <span id="clockStatus" class="value status-badge">-</span>
+                        </div>
+                        <div class="status-row">
+                            <span class="label">Today's Hours:</span>
+                            <span id="clockTodayHours" class="value">0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="clock-buttons">
+                        <button class="btn btn-success btn-lg" id="btnClockIn" onclick="performClockIn()">
+                            ▶ CLOCK IN
+                        </button>
+                        <button class="btn btn-danger btn-lg" id="btnClockOut" onclick="performClockOut()">
+                            ⏹ CLOCK OUT
+                        </button>
+                    </div>
+                </div>
+
+                <div id="clockMessage" class="message hidden"></div>
+
+                <div id="recentActivity" class="recent-activity hidden">
+                    <h3>Recent Activity</h3>
+                    <div id="activityList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== -->
+        <!-- TAB 2: SHIFT VIEWER -->
+        <!-- ==================== -->
+        <div id="shiftTab" class="tab-content">
+            <div class="card">
+                <h2>My Shifts</h2>
+                <div class="form-group">
+                    <label>Employee ID</label>
+                    <input type="text" id="shiftEmpId" placeholder="Enter your Employee ID" maxlength="4">
+                    <button class="btn btn-primary btn-sm" onclick="loadMyShifts()">View Shifts</button>
+                </div>
+
+                <div id="shiftViewerContent" class="hidden">
+                    <div class="shift-header">
+                        <button class="btn btn-sm" onclick="navigateWeek(-1)">◄ Previous</button>
+                        <h3 id="shiftWeekLabel">Week: -</h3>
+                        <button class="btn btn-sm" onclick="navigateWeek(1)">Next ►</button>
+                    </div>
+
+                    <div id="empShiftInfo" class="employee-info"></div>
+
+                    <div class="shift-grid" id="shiftGrid">
+                        <!-- Populated dynamically -->
+                    </div>
+
+                    <div class="shift-totals">
+                        <span>Week Total: <strong id="shiftWeekTotal">0</strong> hrs</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== -->
+        <!-- TAB 3: ADMIN -->
+        <!-- ==================== -->
+        <div id="adminTab" class="tab-content">
+            <!-- Admin Login -->
+            <div id="adminLogin" class="card">
+                <h2>🔒 Admin Login</h2>
+                <div class="form-group">
+                    <label>Admin Password</label>
+                    <input type="password" id="adminPassword" placeholder="Enter admin password">
+                    <button class="btn btn-primary" onclick="adminLogin()">Login</button>
+                </div>
+                <div id="adminLoginMsg" class="message hidden"></div>
+            </div>
+
+            <!-- Admin Panel (hidden until login) -->
+            <div id="adminPanel" class="hidden">
+                <nav class="sub-tabs">
+                    <button class="sub-tab-btn active" onclick="switchSubTab('empManager')">
+                        👥 Employees
+                    </button>
+                    <button class="sub-tab-btn" onclick="switchSubTab('shiftManager')">
+                        📅 Shifts
+                    </button>
+                    <button class="sub-tab-btn" onclick="switchSubTab('reports')">
+                        📊 Reports
+                    </button>
+                </nav>
+
+                <!-- ===== EMPLOYEE MANAGER ===== -->
+                <div id="empManager" class="sub-tab-content active">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>Employee Manager</h2>
+                            <button class="btn btn-primary" onclick="showAddEmployee()">+ Add Employee</button>
+                        </div>
+
+                        <!-- Employee Form (hidden by default) -->
+                        <div id="empForm" class="hidden">
+                            <h3 id="empFormTitle">Add New Employee</h3>
+                            <form onsubmit="return false;">
+                                <input type="hidden" id="editEmpId">
+                                
+                                <div class="form-section">
+                                    <h4>Personal Information</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label>Full Name *</label>
+                                            <input type="text" id="empName" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Phone</label>
+                                            <input type="tel" id="empPhone">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Email</label>
+                                            <input type="email" id="empEmail">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-section">
+                                    <h4>Bank Details</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label>Account Number</label>
+                                            <input type="text" id="empAccount" maxlength="8">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Sort Code</label>
+                                            <input type="text" id="empSortCode" placeholder="00-00-00">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>NI Number</label>
+                                            <input type="text" id="empNI" placeholder="AB 12 34 56 C">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-section">
+                                    <h4>Employment Details</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label>Department *</label>
+                                            <select id="empDept">
+                                                <option value="">Select Department</option>
+                                                <option value="Production">Production</option>
+                                                <option value="Admin">Admin</option>
+                                                <option value="Packing">Packing</option>
+                                                <option value="Dispatch">Dispatch</option>
+                                                <option value="Adhoc">Adhoc</option>
+                                                <option value="Account">Account</option>
+                                                <option value="Utility">Utility</option>
+                                                <option value="Engineering">Engineering</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Contract Hours</label>
+                                            <input type="number" id="empContractHrs" value="40">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Payment Method</label>
+                                            <select id="empPayment">
+                                                <option value="NI">NI (National Insurance)</option>
+                                                <option value="Cash">Cash</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-section">
+                                    <h4>Available Days</h4>
+                                    <div class="checkbox-group">
+                                        <label><input type="checkbox" name="availDay" value="Mon" checked> Mon</label>
+                                        <label><input type="checkbox" name="availDay" value="Tue" checked> Tue</label>
+                                        <label><input type="checkbox" name="availDay" value="Wed" checked> Wed</label>
+                                        <label><input type="checkbox" name="availDay" value="Thu" checked> Thu</label>
+                                        <label><input type="checkbox" name="availDay" value="Fri" checked> Fri</label>
+                                        <label><input type="checkbox" name="availDay" value="Sat"> Sat</label>
+                                        <label><input type="checkbox" name="availDay" value="Sun"> Sun</label>
+                                    </div>
+                                </div>
+
+                                <div class="form-section">
+                                    <h4>Excluding Hours (unavailable times)</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label>From</label>
+                                            <input type="time" id="empExcludeFrom">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>To</label>
+                                            <input type="time" id="empExcludeTo">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button class="btn btn-success" onclick="saveEmployee()">Save Employee</button>
+                                    <button class="btn btn-secondary" onclick="hideEmpForm()">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Employee List -->
+                        <div id="empListContainer">
+                            <div class="search-bar">
+                                <input type="text" id="empSearch" placeholder="Search by name, ID, or department..." 
+                                       oninput="filterEmployees()">
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table" id="empTable">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Name</th>
+                                            <th>Dept</th>
+                                            <th>Contract</th>
+                                            <th>Payment</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="empTableBody">
+                                        <tr><td colspan="7" class="loading">Loading employees...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== SHIFT MANAGER ===== -->
+                <div id="shiftManager" class="sub-tab-content">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>Weekly Shift Planner</h2>
+                        </div>
+
+                        <div class="shift-controls">
+                            <div class="form-row">
+                                <button class="btn btn-sm" onclick="navigateAdminWeek(-1)">◄ Previous</button>
+                                <h3 id="adminWeekLabel">Week: -</h3>
+                                <button class="btn btn-sm" onclick="navigateAdminWeek(1)">Next ►</button>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Department</label>
+                                    <select id="shiftDeptFilter" onchange="loadAdminShifts()">
+                                        <option value="All">All Departments</option>
+                                        <option value="Production">Production</option>
+                                        <option value="Admin">Admin</option>
+                                        <option value="Packing">Packing</option>
+                                        <option value="Dispatch">Dispatch</option>
+                                        <option value="Adhoc">Adhoc</option>
+                                        <option value="Account">Account</option>
+                                        <option value="Utility">Utility</option>
+                                        <option value="Engineering">Engineering</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Jump to Date</label>
+                                    <input type="date" id="jumpToDate" onchange="jumpToWeek()">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Daily Shift Views -->
+                        <div id="adminShiftDays">
+                            <!-- Dynamically generated -->
+                        </div>
+
+                        <!-- Department Totals -->
+                        <div id="deptTotals" class="dept-totals hidden">
+                            <h3>Department Totals</h3>
+                            <div id="deptTotalsContent"></div>
+                        </div>
+
+                        <!-- Availability Check -->
+                        <div id="availabilityCheck" class="availability-section hidden">
+                            <h3>Employee Availability</h3>
+                            <div id="availabilityContent"></div>
+                        </div>
+
+                        <!-- Shift Actions -->
+                        <div class="shift-actions">
+                            <button class="btn btn-primary" onclick="copyWeekPattern()">📋 Copy Week Pattern</button>
+                            <button class="btn btn-secondary" onclick="exportShifts()">📥 Export to Excel</button>
+                        </div>
+                    </div>
+
+                    <!-- Add Shift Modal -->
+                    <div id="addShiftModal" class="modal hidden">
+                        <div class="modal-content">
+                            <h3>Add Shift</h3>
+                            <input type="hidden" id="shiftDate">
+                            <div class="form-group">
+                                <label>Employee</label>
+                                <select id="shiftEmployee">
+                                    <option value="">Select Employee</option>
+                                </select>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Start Time</label>
+                                    <input type="time" id="shiftStart" value="09:00">
+                                </div>
+                                <div class="form-group">
+                                    <label>End Time</label>
+                                    <input type="time" id="shiftEnd" value="17:00">
+                                </div>
+                                <div class="form-group">
+                                    <label>Break (hrs)</label>
+                                    <input type="number" id="shiftBreak" value="0.5" step="0.25" min="0">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Department (optional override)</label>
+                                <select id="shiftDeptOverride">
+                                    <option value="">Use Employee Default</option>
+                                    <option value="Production">Production</option>
+                                    <option value="Admin">Admin</option>
+                                    <option value="Packing">Packing</option>
+                                    <option value="Dispatch">Dispatch</option>
+                                    <option value="Adhoc">Adhoc</option>
+                                    <option value="Account">Account</option>
+                                    <option value="Utility">Utility</option>
+                                    <option value="Engineering">Engineering</option>
+                                </select>
+                            </div>
+                            <div class="form-actions">
+                                <button class="btn btn-success" onclick="saveShift()">Save Shift</button>
+                                <button class="btn btn-secondary" onclick="closeModal('addShiftModal')">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== REPORTS ===== -->
+                <div id="reports" class="sub-tab-content">
+                    <div class="card">
+                        <h2>Reports</h2>
+
+                        <div class="report-tabs">
+                            <button class="report-tab-btn active" onclick="switchReportTab('correctionReport')">
+                                📝 Attendance Corrections
+                            </button>
+                            <button class="report-tab-btn" onclick="switchReportTab('shiftChangeReport')">
+                                🔄 Shift Changes
+                            </button>
+                            <button class="report-tab-btn" onclick="switchReportTab('monthlyReport')">
+                                📊 Monthly Report
+                            </button>
+                        </div>
+
+                        <!-- Correction Report -->
+                        <div id="correctionReport" class="report-content active">
+                            <h3>Missed Clock In/Out Corrections</h3>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>From</label>
+                                    <input type="date" id="corrStartDate">
+                                </div>
+                                <div class="form-group">
+                                    <label>To</label>
+                                    <input type="date" id="corrEndDate">
+                                </div>
+                                <button class="btn btn-primary" onclick="loadMissingRecords()">Search</button>
+                            </div>
+
+                            <div id="missingRecords" class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Emp ID</th>
+                                            <th>Name</th>
+                                            <th>Clock In</th>
+                                            <th>Clock Out</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="missingRecordsBody">
+                                        <tr><td colspan="6">Select date range and click Search</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Correction Form -->
+                            <div id="correctionForm" class="hidden card-inner">
+                                <h4>Correction Form</h4>
+                                <input type="hidden" id="corrEmpId">
+                                <input type="hidden" id="corrDate">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Employee</label>
+                                        <input type="text" id="corrEmpName" readonly>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Date</label>
+                                        <input type="text" id="corrDateDisplay" readonly>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Clock In</label>
+                                        <input type="time" id="corrClockIn">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Clock Out</label>
+                                        <input type="time" id="corrClockOut">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Reason</label>
+                                    <input type="text" id="corrReason" placeholder="Reason for correction">
+                                </div>
+                                <div class="form-actions">
+                                    <button class="btn btn-success" onclick="saveCorrection()">Save Correction</button>
+                                    <button class="btn btn-secondary" onclick="hideCorrectionForm()">Cancel</button>
+                                </div>
+                            </div>
+
+                            <!-- Correction Log -->
+                            <div id="correctionLog" class="hidden">
+                                <h4>Correction Log</h4>
+                                <div id="correctionLogContent"></div>
+                            </div>
+                        </div>
+
+                        <!-- Shift Change Report -->
+                        <div id="shiftChangeReport" class="report-content">
+                            <h3>Shift Change Log</h3>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>From</label>
+                                    <input type="date" id="scStartDate">
+                                </div>
+                                <div class="form-group">
+                                    <label>To</label>
+                                    <input type="date" id="scEndDate">
+                                </div>
+                                <button class="btn btn-primary" onclick="loadShiftChanges()">Search</button>
+                            </div>
+                            <div id="shiftChangesContent" class="table-responsive"></div>
+                        </div>
+
+                        <!-- Monthly Report -->
+                        <div id="monthlyReport" class="report-content">
+                            <h3>Monthly Attendance Report</h3>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Month</label>
+                                    <select id="reportMonth">
+                                        <option value="1">January</option>
+                                        <option value="2">February</option>
+                                        <option value="3">March</option>
+                                        <option value="4">April</option>
+                                        <option value="5">May</option>
+                                        <option value="6">June</option>
+                                        <option value="7">July</option>
+                                        <option value="8">August</option>
+                                        <option value="9">September</option>
+                                        <option value="10">October</option>
+                                        <option value="11">November</option>
+                                        <option value="12">December</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Year</label>
+                                    <input type="number" id="reportYear" value="2025" min="2024" max="2030">
+                                </div>
+                                <button class="btn btn-primary" onclick="loadMonthlyReport()">Generate</button>
+                            </div>
+                            <div class="report-actions">
+                                <button class="btn btn-secondary" onclick="exportMonthlyCSV()">📥 Export CSV</button>
+                                <button class="btn btn-secondary" onclick="printReport()">🖨 Print</button>
+                            </div>
+                            <div id="monthlyReportContent" class="table-responsive"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- LOADING OVERLAY -->
+        <div id="loadingOverlay" class="loading-overlay hidden">
+            <div class="spinner"></div>
+            <p>Loading...</p>
+        </div>
+
+        <!-- TOAST NOTIFICATION -->
+        <div id="toast" class="toast hidden"></div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
